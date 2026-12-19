@@ -1,0 +1,45 @@
+{
+  "last_node_id": 2,
+  "last_link_id": 0,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "GetAPIVideoTaskRecoveryNode",
+      "pos": [120, 140],
+      "size": [420, 260],
+      "properties": {},
+      "widgets_values": [
+        "seedance",
+        "task_replace_with_existing_id",
+        "",
+        true,
+        true
+      ],
+      "outputs": [
+        { "name": "video_url", "type": "STRING", "links": [] },
+        { "name": "local_mp4_path", "type": "STRING", "links": [] },
+        { "name": "status", "type": "STRING", "links": [] },
+        { "name": "raw_json", "type": "STRING", "links": [] }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "GetAPIReceiptLookupNode",
+      "pos": [610, 140],
+      "size": [360, 180],
+      "properties": {},
+      "widgets_values": [
+        "gen_replace_with_existing_id",
+        ""
+      ],
+      "outputs": [
+        { "name": "total_cost_usd", "type": "STRING", "links": [] },
+        { "name": "latency_ms", "type": "INT", "links": [] },
+        { "name": "tokens_summary", "type": "STRING", "links": [] },
+        { "name": "receipt_json", "type": "STRING", "links": [] }
+      ]
+    }
+  ],
+  "links": [],
+  "version": 0.4
+}

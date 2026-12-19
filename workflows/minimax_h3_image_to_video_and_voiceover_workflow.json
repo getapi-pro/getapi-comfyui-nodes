@@ -1,0 +1,113 @@
+{
+  "last_node_id": 5,
+  "last_link_id": 6,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "GetAPIConfigNode",
+      "pos": [80, 120],
+      "size": [340, 130],
+      "properties": {},
+      "widgets_values": [
+        "",
+        "https://api.getapi.pro",
+        ""
+      ],
+      "outputs": [
+        { "name": "config", "type": "GETAPI_CONFIG", "links": [1, 2, 3, 4] }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "GetAPIMiniMaxImageNode",
+      "pos": [480, 80],
+      "size": [420, 260],
+      "properties": {},
+      "inputs": [
+        { "name": "reference_image", "type": "IMAGE", "link": null },
+        { "name": "config", "type": "GETAPI_CONFIG", "link": 1 }
+      ],
+      "widgets_values": [
+        "Studio macro photograph of matte glass perfume bottle on dark basalt, soft warm side light",
+        "minimax/minimax-h3-image",
+        "2K",
+        "16:9",
+        ""
+      ],
+      "outputs": [
+        { "name": "image", "type": "IMAGE", "links": [5] },
+        { "name": "saved_path", "type": "STRING", "links": [] },
+        { "name": "generation_id", "type": "STRING", "links": [] }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "GetAPIMiniMaxH3VideoNode",
+      "pos": [960, 80],
+      "size": [430, 300],
+      "properties": {},
+      "inputs": [
+        { "name": "image", "type": "IMAGE", "link": 5 },
+        { "name": "config", "type": "GETAPI_CONFIG", "link": 2 }
+      ],
+      "widgets_values": [
+        "Slow horizontal slider shot with subtle drifting light caustics across the basalt surface",
+        "768P",
+        "16:9",
+        5,
+        ""
+      ],
+      "outputs": [
+        { "name": "video_url", "type": "STRING", "links": [] },
+        { "name": "local_mp4_path", "type": "STRING", "links": [] },
+        { "name": "task_id", "type": "STRING", "links": [] },
+        { "name": "generation_id", "type": "STRING", "links": [6] }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "GetAPISpeechNode",
+      "pos": [480, 410],
+      "size": [420, 220],
+      "properties": {},
+      "inputs": [
+        { "name": "config", "type": "GETAPI_CONFIG", "link": 3 }
+      ],
+      "widgets_values": [
+        "Morning light meets volcanic stone. Quiet craft, captured in motion.",
+        "minimax/speech-2.8-hd",
+        "mp3",
+        ""
+      ],
+      "outputs": [
+        { "name": "audio_url", "type": "STRING", "links": [] },
+        { "name": "local_audio_path", "type": "STRING", "links": [] },
+        { "name": "generation_id", "type": "STRING", "links": [] }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "GetAPIReceiptLookupNode",
+      "pos": [1460, 120],
+      "size": [340, 170],
+      "properties": {},
+      "inputs": [
+        { "name": "generation_id", "type": "STRING", "link": 6 },
+        { "name": "config", "type": "GETAPI_CONFIG", "link": 4 }
+      ],
+      "widgets_values": [
+        "",
+        ""
+      ]
+    }
+  ],
+  "links": [
+    [1, 1, 0, 2, 1, "GETAPI_CONFIG"],
+    [2, 1, 0, 3, 1, "GETAPI_CONFIG"],
+    [3, 1, 0, 4, 0, "GETAPI_CONFIG"],
+    [4, 1, 0, 5, 1, "GETAPI_CONFIG"],
+    [5, 2, 0, 3, 0, "IMAGE"],
+    [6, 3, 3, 5, 0, "STRING"]
+  ],
+  "version": 0.4
+}
