@@ -42,7 +42,7 @@ comfy node install getapi-comfyui-nodes
 
 在 ComfyUI Manager 中搜索 **`GetAPI AI Video & Image Nodes`** 并安装已发布的最新版本。
 
-### 方式三：手动克隆（最新 `main` / `v1.1.0`）
+### 方式三：手动克隆（最新 `main` / `v1.1.1`）
 
 ```bash
 cd ComfyUI/custom_nodes
@@ -76,6 +76,7 @@ $env:GETAPI_API_KEY = "sk-getapi-..."
 - 默认情况下，`base_url` 仅允许 `https://api.getapi.pro` 与 `https://*.getapi.pro`，防止第三方工作流静默将 `GETAPI_API_KEY` 转发至外部地址。
 - 如需接入自建中转或本地模拟测试服务，请在宿主机设置 `GETAPI_BASE_URL`（需与节点地址同源）或 `GETAPI_ALLOW_CUSTOM_BASE_URL=1`。
 - 媒体下载（`download_bytes`）默认强制 `https://`、剥离认证请求头，拦截 `localhost`、`.local`、`.internal`、内嵌凭据以及私有/回环/链路本地/CGNAT IP（含 IPv4 映射 IPv6），最多校验 3 次重定向并限制流式下载体积（图片/音频 `50 MB`，视频 `250 MB`）。
+- `output_dir` 仅允许填写 ComfyUI 输出目录下的相对子目录（默认 `getapi`，旧版 `./output/getapi` 仍自动映射至 `getapi`）；任何绝对路径、盘符/UNC 路径、`~`、`..` 目录穿越及逃逸输出根目录的软链接都会在发请求或写盘前被拒绝。
 
 ## 内置节点一览（共 11 个）
 

@@ -284,80 +284,83 @@ class ComfyNodesTest(unittest.TestCase):
     def test_all_eleven_nodes_end_to_end(self):
         batch = _make_batch_list()
         with tempfile.TemporaryDirectory() as tmpdir:
-            (cfg,) = nodes.GetAPIConfigNode().build(
-                api_key="sk-comfy-key",
-                base_url=self.base_url,
-                output_dir=tmpdir,
-            )
+            root = Path(tmpdir).resolve()
+            with mock.patch.object(client, "get_output_root", return_value=root):
+                (cfg,) = nodes.GetAPIConfigNode().build(
+                    api_key="sk-comfy-key",
+                    base_url=self.base_url,
+                    output_dir="project_a/renders",
+                )
 
-            # 1. Seedance Video (submit + poll + save + journal)
-            seedance = nodes.GetAPISeedanceVideoNode()
-            v_url, local_mp4, task_id, gen_id = seedance.generate(
-                prompt="Test shot",
-                model="bytedance/seedance-2.5",
-                resolution="1080p",
-                duration=5,
-                api_key="",
-                save_to_disk=True,
-                poll_interval_seconds=0.05,
-                timeout_seconds=10.0,
-                seed=42,
-                config=cfg,
-            )
-            self.assertEqual(task_id, "task_seedance_1")
-            self.assertEqual(gen_id, "gen_comfy_test")
-            self.assertTrue(v_url.endswith("/assets/out.mp4"))
-            self.assertTrue(Path(local_mp4).exists())
-            journal_path = Path(tmpdir) / "getapi_tasks.jsonl"
-            self.assertTrue(journal_path.exists())
-            self.assertNotIn("sk-comfy-key", journal_path.read_text(encoding="utf-8"))
+                # 1. Seedance Video (submit + poll + save + journal)
+                seedance = nodes.GetAPISeedanceVideoNode()
+                v_url, local_mp4, task_id, gen_id = seedance.generate(
+                    prompt="Test shot",
+                    model="bytedance/seedance-2.5",
+                    resolution="1080p",
+                    duration=5,
+                    api_key="",
+                    save_to_disk=True,
+                    poll_interval_seconds=0.05,
+                    timeout_seconds=10.0,
+                    seed=42,
+                    config=cfg,
+                )
+                self.assertEqual(task_id, "task_seedance_1")
+                self.assertEqual(gen_id, "gen_comfy_test")
+                self.assertTrue(v_url.endswith("/assets/out.mp4"))
+                self.assertEqual(Path(local_mp4).parent, root / "project_a" / "renders")
+                self.assertTrue(Path(local_mp4).exists())
+                journal_path = root / "project_a" / "renders" / "getapi_tasks.jsonl"
+                self.assertTrue(journal_path.exists())
+                self.assertNotIn("sk-comfy-key", journal_path.read_text(encoding="utf-8"))
 
-            # Seedance async submit-only mode
-            v_empty, p_empty, t_only, g_only = seedance.generate(
-                prompt="Async only",
-                model="bytedance/seedance-2.0-mini",
-                resolution="720p",
-                duration=5,
-                api_key="",
-                wait_for_completion=False,
-                config=cfg,
-            )
-            self.assertEqual((v_empty, p_empty, t_only, g_only), ("", "", "task_seedance_1", "gen_comfy_test"))
+                # Seedance async submit-only mode
+                v_empty, p_empty, t_only, g_only = seedance.generate(
+                    prompt="Async only",
+                    model="bytedance/seedance-2.0-mini",
+                    resolution="720p",
+                    duration=5,
+                    api_key="",
+                    wait_for_completion=False,
+                    config=cfg,
+                )
+                self.assertEqual((v_empty, p_empty, t_only, g_only), ("", "", "task_seedance_1", "gen_comfy_test"))
 
-            # 2. Kling / Wan / HappyWan Video (I2V)
-            kling = nodes.GetAPIKlingWanVideoNode()
-            k_url, _, k_task, _ = kling.generate(
-                prompt="Steam shot",
-                model="alibaba/happywan-prime",
-                duration=5,
-                resolution="1080P",
-                api_key="",
-                image=batch,
-                poll_interval_seconds=0.05,
-                timeout_seconds=10.0,
-                config=cfg,
-            )
-            self.assertEqual(k_task, "task_kling_1")
-            self.assertTrue(k_url.endswith("/assets/kling.mp4"))
+                # 2. Kling / Wan / HappyWan Video (I2V)
+                kling = nodes.GetAPIKlingWanVideoNode()
+                k_url, _, k_task, _ = kling.generate(
+                    prompt="Steam shot",
+                    model="alibaba/happywan-prime",
+                    duration=5,
+                    resolution="1080P",
+                    api_key="",
+                    image=batch,
+                    poll_interval_seconds=0.05,
+                    timeout_seconds=10.0,
+                    config=cfg,
+                )
+                self.assertEqual(k_task, "task_kling_1")
+                self.assertTrue(k_url.endswith("/assets/kling.mp4"))
 
-            # 3. MiniMax H3 Video (I2V + variant model)
-            mm = nodes.GetAPIMiniMaxH3VideoNode()
-            m_url, _, m_task, _ = mm.generate(
-                prompt="Daylight glass",
-                resolution="768P",
-                ratio="16:9",
-                duration=4,
-                api_key="",
-                model="minimax/minimax-h3-highspeed",
-                image=batch,
-                poll_interval_seconds=0.05,
-                timeout_seconds=10.0,
-                config=cfg,
-            )
-            self.assertEqual(m_task, "task_mm_1")
-            self.assertTrue(m_url.endswith("/assets/mm.mp4"))
-            mm_body = next(b for p, b in _MockComfyGatewayHandler.recorded_payloads if p == "/v2/video_generation")
-            self.assertEqual(mm_body["model"], "minimax/minimax-h3-highspeed")
+                # 3. MiniMax H3 Video (I2V + variant model)
+                mm = nodes.GetAPIMiniMaxH3VideoNode()
+                m_url, _, m_task, _ = mm.generate(
+                    prompt="Daylight glass",
+                    resolution="768P",
+                    ratio="16:9",
+                    duration=4,
+                    api_key="",
+                    model="minimax/minimax-h3-highspeed",
+                    image=batch,
+                    poll_interval_seconds=0.05,
+                    timeout_seconds=10.0,
+                    config=cfg,
+                )
+                self.assertEqual(m_task, "task_mm_1")
+                self.assertTrue(m_url.endswith("/assets/mm.mp4"))
+                mm_body = next(b for p, b in _MockComfyGatewayHandler.recorded_payloads if p == "/v2/video_generation")
+                self.assertEqual(mm_body["model"], "minimax/minimax-h3-highspeed")
             self.assertEqual(mm_body["content"][1]["role"], "first_frame")
 
             # 4. Video Task Recovery (seedance poll + dashscope single-check + minimax)
@@ -591,9 +594,11 @@ class ComfyNodesTest(unittest.TestCase):
         self.assertIn("REDACTED", str(ctx.exception))
 
         with tempfile.TemporaryDirectory() as tmpdir:
-            out_path = Path(client.save_media_file(b"ok", tmpdir, "../../evil/name", "mp4;rm"))
-            self.assertEqual(out_path.parent, Path(tmpdir).resolve())
-            self.assertTrue(out_path.exists())
+            root = Path(tmpdir).resolve()
+            with mock.patch.object(client, "get_output_root", return_value=root):
+                out_path = Path(client.save_media_file(b"ok", "safe_sub", "../../evil/name", "mp4;rm"))
+                self.assertEqual(out_path.parent, root / "safe_sub")
+                self.assertTrue(out_path.exists())
 
 
 class BaseURLSecurityTest(unittest.TestCase):
@@ -716,6 +721,129 @@ class BaseURLSecurityTest(unittest.TestCase):
         # Byte cap must abort oversized responses.
         with self.assertRaisesRegex(RuntimeError, "safety limit"):
             client.download_bytes(f"{self.base_url}/assets/huge.bin", max_bytes=1024)
+
+
+class OutputDirSecurityTest(unittest.TestCase):
+    def setUp(self):
+        self._saved_env = {
+            k: os.environ.get(k)
+            for k in ("GETAPI_API_KEY", "GETAPI_BASE_URL", "GETAPI_ALLOW_CUSTOM_BASE_URL")
+        }
+        os.environ["GETAPI_API_KEY"] = "sk-test-env-key"
+        os.environ.pop("GETAPI_BASE_URL", None)
+        os.environ.pop("GETAPI_ALLOW_CUSTOM_BASE_URL", None)
+        _MockComfyGatewayHandler.recorded_calls = []
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), _MockComfyGatewayHandler)
+        self.base_url = f"http://127.0.0.1:{self.server.server_port}"
+        os.environ["GETAPI_BASE_URL"] = self.base_url
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        for k, v in self._saved_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+    def test_safe_relative_subdirs_resolve_inside_output_root(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir).resolve()
+            with mock.patch.object(client, "get_output_root", return_value=root):
+                for raw, expected in (
+                    ("", root / "getapi"),
+                    (".", root / "getapi"),
+                    ("./", root / "getapi"),
+                    ("./output/getapi", root / "getapi"),
+                    ("output/getapi", root / "getapi"),
+                    ("getapi", root / "getapi"),
+                    ("shots/scene_01", root / "shots" / "scene_01"),
+                    ("nested\\win\\sub", root / "nested" / "win" / "sub"),
+                ):
+                    with self.subTest(raw=raw):
+                        self.assertEqual(client.resolve_output_dir(raw), expected)
+
+    def test_unsafe_output_dirs_rejected(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir).resolve()
+            unsafe = [
+                "/etc",
+                "/tmp/escape",
+                str(root),
+                "\\Windows\\System32",
+                "C:\\Windows\\Temp",
+                "C:/Users/escape",
+                "C:relative",
+                "\\\\server\\share\\drop",
+                "~/Desktop",
+                "~root/.ssh",
+                "..",
+                "../outside",
+                "getapi/../../outside",
+                "getapi\\..\\..\\outside",
+                "a/b/../../../escape",
+                "bad\x00dir",
+                "foo:bar",
+            ]
+            with mock.patch.object(client, "get_output_root", return_value=root):
+                for bad in unsafe:
+                    with self.subTest(bad=bad):
+                        with self.assertRaises(ValueError):
+                            client.resolve_output_dir(bad)
+                        with self.assertRaises(ValueError):
+                            client.save_media_file(b"x", bad, "probe", "mp4")
+                        with self.assertRaises(ValueError):
+                            client.record_task_submission(
+                                bad, "seedance", "bytedance/seedance-2.5", "t1", "g1", save_journal=True
+                            )
+
+    def test_symlink_escape_rejected(self):
+        with tempfile.TemporaryDirectory() as root_tmp, tempfile.TemporaryDirectory() as outside_tmp:
+            root = Path(root_tmp).resolve()
+            outside = Path(outside_tmp).resolve()
+            link = root / "escape_link"
+            try:
+                os.symlink(outside, link, target_is_directory=True)
+            except (OSError, NotImplementedError) as exc:
+                self.skipTest(f"Symlink creation unavailable on this platform: {exc}")
+
+            with mock.patch.object(client, "get_output_root", return_value=root):
+                for bad in ("escape_link", "escape_link/sub"):
+                    with self.subTest(bad=bad):
+                        with self.assertRaises(ValueError):
+                            client.resolve_output_dir(bad)
+                        with self.assertRaises(ValueError):
+                            client.save_media_file(b"evil", bad, "probe", "mp4")
+                        with self.assertRaises(ValueError):
+                            client.record_task_submission(
+                                bad, "seedance", "bytedance/seedance-2.5", "t1", "g1", save_journal=True
+                            )
+                self.assertEqual(list(outside.iterdir()), [])
+
+    def test_nodes_fail_fast_before_network_on_unsafe_output_dir(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir).resolve()
+            with mock.patch.object(client, "get_output_root", return_value=root):
+                with self.assertRaises(ValueError):
+                    nodes.GetAPIConfigNode().build(
+                        api_key="sk-test",
+                        base_url=self.base_url,
+                        output_dir="../escape",
+                    )
+                with self.assertRaises(ValueError):
+                    nodes.GetAPISeedanceVideoNode().generate(
+                        prompt="Test shot",
+                        model="bytedance/seedance-2.5",
+                        resolution="1080p",
+                        duration=5,
+                        api_key="",
+                        base_url=self.base_url,
+                        save_to_disk=True,
+                        output_dir="/tmp/escape",
+                    )
+                self.assertEqual(_MockComfyGatewayHandler.recorded_calls, [])
 
 
 class WorkflowsAndDocsHygieneTest(unittest.TestCase):

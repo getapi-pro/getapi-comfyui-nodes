@@ -42,7 +42,7 @@ comfy node install getapi-comfyui-nodes
 
 Search for **`GetAPI AI Video & Image Nodes`** in ComfyUI Manager and install the latest published version.
 
-### Option 3: Manual Git Install (Latest `main` / `v1.1.0`)
+### Option 3: Manual Git Install (Latest `main` / `v1.1.1`)
 
 ```bash
 cd ComfyUI/custom_nodes
@@ -76,6 +76,7 @@ If you prefer setting connection details inside the graph, place one **`GetAPI C
 - By default, `base_url` accepts only `https://api.getapi.pro` and `https://*.getapi.pro` so third-party workflows cannot redirect `GETAPI_API_KEY`.
 - To connect a private relay or local test server, set host-level `GETAPI_BASE_URL` (exact origin match) or `GETAPI_ALLOW_CUSTOM_BASE_URL=1`.
 - Media downloads (`download_bytes`) require `https://` by default, strip authentication headers, block `localhost`, `.local`, `.internal`, embedded credentials, and private/loopback/link-local/CGNAT IP ranges (including IPv4-mapped IPv6), re-validate up to 3 redirect hops, and enforce streaming caps (`50 MB` for image/audio, `250 MB` for video).
+- `output_dir` only accepts relative subdirectories within ComfyUI's output directory (defaulting to `getapi`; legacy `./output/getapi` also maps safely to `getapi`). Absolute paths, drive/UNC paths, `~`, `..` traversal, and symlinks escaping the output root are rejected before any request or file write.
 
 ## Included Nodes (11)
 

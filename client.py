@@ -230,16 +230,77 @@ def normalize_base_url(base_url: str = "") -> str:
     )
 
 
-def default_output_dir() -> str:
+def get_output_root() -> Path:
+    """Return the canonical ComfyUI output root directory (or ./output fallback)."""
     try:
         import folder_paths  # type: ignore
 
         base_out = folder_paths.get_output_directory()
         if base_out:
-            return str(Path(base_out) / "getapi")
+            return Path(os.path.realpath(str(Path(base_out).expanduser())))
     except Exception:
         pass
-    return "./output/getapi"
+    return Path(os.path.realpath(str(Path.cwd() / "output")))
+
+
+def default_output_dir() -> str:
+    return str(get_output_root() / "getapi")
+
+
+def _is_within_root(root_real: Path, candidate_real: Path) -> bool:
+    try:
+        common = os.path.commonpath([str(root_real), str(candidate_real)])
+    except ValueError:
+        return False
+    return os.path.normcase(common) == os.path.normcase(str(root_real))
+
+
+def normalize_output_subdir(output_dir: str = "") -> str:
+    """Validate and normalize output_dir as a safe relative subdirectory under ComfyUI's output root."""
+    raw = str(output_dir or "").strip()
+    if raw in {"", ".", "./", "./output/getapi", "output/getapi"}:
+        return "getapi"
+    if any(ord(ch) < 32 for ch in raw):
+        raise ValueError("Invalid output_dir: control characters are not allowed")
+    if raw.startswith("~"):
+        raise ValueError(f"Refusing output_dir outside ComfyUI output directory: {raw!r}")
+    if raw.startswith(("/", "\\")) or os.path.isabs(raw) or re.match(r"^[A-Za-z]:", raw):
+        raise ValueError(f"Refusing absolute or drive-prefixed output_dir: {raw!r}")
+
+    parts = [p for p in re.split(r"[/\\]+", raw) if p != ""]
+    cleaned: List[str] = []
+    for part in parts:
+        if part == ".":
+            continue
+        if part == "..":
+            raise ValueError(f"Refusing output_dir with parent directory traversal ('..'): {raw!r}")
+        if ":" in part:
+            raise ValueError(f"Refusing output_dir containing ':': {raw!r}")
+        cleaned.append(part)
+    if not cleaned:
+        return "getapi"
+    return "/".join(cleaned)
+
+
+def resolve_output_dir(output_dir: str = "") -> Path:
+    """Resolve output_dir strictly inside ComfyUI's output directory, blocking symlink escapes."""
+    root_real = get_output_root()
+    subdir = normalize_output_subdir(output_dir)
+
+    cur = root_real
+    for part in subdir.split("/"):
+        cur = cur / part
+        if cur.is_symlink() or cur.exists():
+            resolved = Path(os.path.realpath(str(cur)))
+            if not _is_within_root(root_real, resolved):
+                raise ValueError(f"Refusing output_dir escaping ComfyUI output directory via symlink: {output_dir!r}")
+
+    target_real = Path(os.path.realpath(str(cur)))
+    if not _is_within_root(root_real, target_real):
+        raise ValueError(f"Refusing output_dir outside ComfyUI output directory: {output_dir!r}")
+    if target_real.exists() and not target_real.is_dir():
+        raise ValueError(f"Resolved output_dir is not a directory: {output_dir!r}")
+    return target_real
 
 
 def resolve_connection(
@@ -262,10 +323,12 @@ def resolve_connection(
 
     raw_out = (output_dir or "").strip()
     cfg_out = str(cfg.get("output_dir") or "").strip()
-    if raw_out and raw_out != "./output/getapi":
-        effective_out = raw_out
+    if raw_out and raw_out not in {"./output/getapi", "output/getapi", "getapi"}:
+        effective_out_raw = raw_out
     else:
-        effective_out = cfg_out or default_output_dir()
+        effective_out_raw = cfg_out or raw_out
+    effective_out = normalize_output_subdir(effective_out_raw)
+    resolve_output_dir(effective_out)
 
     return effective_key, effective_base, effective_out
 
@@ -601,17 +664,23 @@ def _sanitize_filename_part(value: str, fallback: str) -> str:
 
 
 def save_media_file(raw: bytes, output_dir: str, prefix: str, ext: str) -> str:
-    effective_dir = output_dir.strip() if output_dir and output_dir.strip() != "./output/getapi" else default_output_dir()
-    target_dir = Path(effective_dir).expanduser().resolve()
+    root_real = get_output_root()
+    target_dir = resolve_output_dir(output_dir)
     target_dir.mkdir(parents=True, exist_ok=True)
+    target_real = Path(os.path.realpath(str(target_dir)))
+    if not _is_within_root(root_real, target_real):
+        raise ValueError("Refusing to write media outside ComfyUI output directory")
     safe_prefix = _sanitize_filename_part(prefix, "getapi")
     safe_ext = _sanitize_filename_part(ext.lstrip("."), "bin")
     ts = int(time.time() * 1000)
-    out = (target_dir / f"{safe_prefix}_{ts}.{safe_ext}").resolve()
-    if out.parent != target_dir:
+    out = target_real / f"{safe_prefix}_{ts}.{safe_ext}"
+    if out.is_symlink():
+        raise ValueError("Refusing to write media through a symlink target")
+    out_real = Path(os.path.realpath(str(out)))
+    if out_real.parent != target_real or not _is_within_root(root_real, out_real):
         raise ValueError("Refusing to write media outside target output directory")
-    out.write_bytes(raw)
-    return str(out)
+    out_real.write_bytes(raw)
+    return str(out_real)
 
 
 def record_task_submission(
@@ -632,14 +701,19 @@ def record_task_submission(
     )
     if not save_journal:
         return
+    root_real = get_output_root()
+    target_dir = resolve_output_dir(output_dir)
     try:
-        effective_dir = (
-            output_dir.strip()
-            if output_dir and output_dir.strip() != "./output/getapi"
-            else default_output_dir()
-        )
-        target_dir = Path(effective_dir).expanduser().resolve()
         target_dir.mkdir(parents=True, exist_ok=True)
+        target_real = Path(os.path.realpath(str(target_dir)))
+        if not _is_within_root(root_real, target_real):
+            raise ValueError("Refusing to write task journal outside ComfyUI output directory")
+        journal = target_real / "getapi_tasks.jsonl"
+        if journal.is_symlink():
+            raise ValueError("Refusing to write task journal through a symlink")
+        journal_real = Path(os.path.realpath(str(journal)))
+        if journal_real.parent != target_real or not _is_within_root(root_real, journal_real):
+            raise ValueError("Refusing to write task journal outside target output directory")
         entry = {
             "ts": int(time.time()),
             "engine": engine,
@@ -647,10 +721,9 @@ def record_task_submission(
             "task_id": task_id,
             "generation_id": generation_id,
         }
-        journal = target_dir / "getapi_tasks.jsonl"
-        with journal.open("a", encoding="utf-8") as fh:
+        with journal_real.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
-    except Exception:
+    except OSError:
         # Never block generation if local journal storage is read-only.
         pass
 

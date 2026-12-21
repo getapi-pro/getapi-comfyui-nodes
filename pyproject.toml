@@ -1,7 +1,7 @@
 [project]
 name = "getapi-comfyui-nodes"
 description = "Official ComfyUI custom nodes for GetAPI (https://getapi.pro): 11 production nodes covering Seedance, Kling, Wan, HappyWan, MiniMax H3 video/image, Nano Banana, GPT Image, Qwen Image, Text to Speech, task recovery, shared config, and /v1/generation cost receipts."
-version = "1.1.0"
+version = "1.1.1"
 license = { file = "LICENSE" }
 dependencies = ["requests>=2.31.0", "Pillow>=10.0.0"]
 

@@ -220,10 +220,16 @@ class GetAPIConfigNode:
         output_dir: str = "",
     ) -> Tuple[Dict[str, str]]:
         normalized_base = _client.normalize_base_url(base_url)
+        raw_out = (output_dir or "").strip()
+        if raw_out:
+            normalized_out = _client.normalize_output_subdir(raw_out)
+            _client.resolve_output_dir(normalized_out)
+        else:
+            normalized_out = ""
         cfg = {
             "api_key": (api_key or "").strip(),
             "base_url": normalized_base,
-            "output_dir": (output_dir or "").strip(),
+            "output_dir": normalized_out,
         }
         return (cfg,)
 
@@ -243,7 +249,7 @@ class GetAPISeedanceVideoNode:
                 "image": ("IMAGE",),
                 "base_url": ("STRING", {"default": _client.DEFAULT_BASE_URL}),
                 "save_to_disk": ("BOOLEAN", {"default": False}),
-                "output_dir": ("STRING", {"default": "./output/getapi"}),
+                "output_dir": ("STRING", {"default": "getapi"}),
                 "poll_interval_seconds": ("FLOAT", {"default": 4.0, "min": 0.05, "max": 30.0}),
                 "timeout_seconds": ("FLOAT", {"default": 14400.0, "min": 5.0, "max": 14400.0}),
                 "custom_model": ("STRING", {"default": ""}),
@@ -268,7 +274,7 @@ class GetAPISeedanceVideoNode:
         image: Any = None,
         base_url: str = _client.DEFAULT_BASE_URL,
         save_to_disk: bool = False,
-        output_dir: str = "./output/getapi",
+        output_dir: str = "getapi",
         poll_interval_seconds: float = 4.0,
         timeout_seconds: float = 14400.0,
         custom_model: str = "",
@@ -329,7 +335,7 @@ class GetAPIKlingWanVideoNode:
                 "image": ("IMAGE",),
                 "base_url": ("STRING", {"default": _client.DEFAULT_BASE_URL}),
                 "save_to_disk": ("BOOLEAN", {"default": False}),
-                "output_dir": ("STRING", {"default": "./output/getapi"}),
+                "output_dir": ("STRING", {"default": "getapi"}),
                 "poll_interval_seconds": ("FLOAT", {"default": 4.0, "min": 0.05, "max": 30.0}),
                 "timeout_seconds": ("FLOAT", {"default": 14400.0, "min": 5.0, "max": 14400.0}),
                 "custom_model": ("STRING", {"default": ""}),
@@ -354,7 +360,7 @@ class GetAPIKlingWanVideoNode:
         image: Any = None,
         base_url: str = _client.DEFAULT_BASE_URL,
         save_to_disk: bool = False,
-        output_dir: str = "./output/getapi",
+        output_dir: str = "getapi",
         poll_interval_seconds: float = 4.0,
         timeout_seconds: float = 14400.0,
         custom_model: str = "",
@@ -417,7 +423,7 @@ class GetAPIMiniMaxH3VideoNode:
             "optional": {
                 "base_url": ("STRING", {"default": _client.DEFAULT_BASE_URL}),
                 "save_to_disk": ("BOOLEAN", {"default": False}),
-                "output_dir": ("STRING", {"default": "./output/getapi"}),
+                "output_dir": ("STRING", {"default": "getapi"}),
                 "poll_interval_seconds": ("FLOAT", {"default": 4.0, "min": 0.05, "max": 30.0}),
                 "timeout_seconds": ("FLOAT", {"default": 14400.0, "min": 5.0, "max": 14400.0}),
                 "model": (_MINIMAX_VIDEO_MODELS, {"default": "minimax/minimax-h3"}),
@@ -443,7 +449,7 @@ class GetAPIMiniMaxH3VideoNode:
         api_key: str,
         base_url: str = _client.DEFAULT_BASE_URL,
         save_to_disk: bool = False,
-        output_dir: str = "./output/getapi",
+        output_dir: str = "getapi",
         poll_interval_seconds: float = 4.0,
         timeout_seconds: float = 14400.0,
         model: str = "minimax/minimax-h3",
@@ -507,7 +513,7 @@ class GetAPIVideoTaskRecoveryNode:
             "optional": {
                 "wait_for_completion": ("BOOLEAN", {"default": True}),
                 "save_to_disk": ("BOOLEAN", {"default": True}),
-                "output_dir": ("STRING", {"default": "./output/getapi"}),
+                "output_dir": ("STRING", {"default": "getapi"}),
                 "poll_interval_seconds": ("FLOAT", {"default": 4.0, "min": 0.05, "max": 30.0}),
                 "timeout_seconds": ("FLOAT", {"default": 14400.0, "min": 5.0, "max": 14400.0}),
                 "base_url": ("STRING", {"default": _client.DEFAULT_BASE_URL}),
@@ -527,7 +533,7 @@ class GetAPIVideoTaskRecoveryNode:
         api_key: str,
         wait_for_completion: bool = True,
         save_to_disk: bool = True,
-        output_dir: str = "./output/getapi",
+        output_dir: str = "getapi",
         poll_interval_seconds: float = 4.0,
         timeout_seconds: float = 14400.0,
         base_url: str = _client.DEFAULT_BASE_URL,
@@ -572,7 +578,7 @@ class GetAPINanoBananaImageNode:
                 "reference_image": ("IMAGE",),
                 "base_url": ("STRING", {"default": _client.DEFAULT_BASE_URL}),
                 "save_to_disk": ("BOOLEAN", {"default": False}),
-                "output_dir": ("STRING", {"default": "./output/getapi"}),
+                "output_dir": ("STRING", {"default": "getapi"}),
                 "custom_model": ("STRING", {"default": ""}),
                 "seed": ("INT", {"default": 0, "min": 0, "max": _MAX_SEED}),
                 "config": ("GETAPI_CONFIG",),
@@ -594,7 +600,7 @@ class GetAPINanoBananaImageNode:
         reference_image: Any = None,
         base_url: str = _client.DEFAULT_BASE_URL,
         save_to_disk: bool = False,
-        output_dir: str = "./output/getapi",
+        output_dir: str = "getapi",
         custom_model: str = "",
         seed: int = 0,
         config: Optional[Dict[str, str]] = None,
@@ -661,7 +667,7 @@ class GetAPIGPTImageNode:
                 "seed": ("INT", {"default": 0, "min": 0, "max": _MAX_SEED}),
                 "base_url": ("STRING", {"default": _client.DEFAULT_BASE_URL}),
                 "save_to_disk": ("BOOLEAN", {"default": False}),
-                "output_dir": ("STRING", {"default": "./output/getapi"}),
+                "output_dir": ("STRING", {"default": "getapi"}),
                 "config": ("GETAPI_CONFIG",),
             },
         }
@@ -682,7 +688,7 @@ class GetAPIGPTImageNode:
         seed: int = 0,
         base_url: str = _client.DEFAULT_BASE_URL,
         save_to_disk: bool = False,
-        output_dir: str = "./output/getapi",
+        output_dir: str = "getapi",
         config: Optional[Dict[str, str]] = None,
     ) -> Tuple[Any, str, str]:
         _ = seed
@@ -746,7 +752,7 @@ class GetAPIMiniMaxImageNode:
                 "seed": ("INT", {"default": 0, "min": 0, "max": _MAX_SEED}),
                 "base_url": ("STRING", {"default": _client.DEFAULT_BASE_URL}),
                 "save_to_disk": ("BOOLEAN", {"default": False}),
-                "output_dir": ("STRING", {"default": "./output/getapi"}),
+                "output_dir": ("STRING", {"default": "getapi"}),
                 "config": ("GETAPI_CONFIG",),
             },
         }
@@ -768,7 +774,7 @@ class GetAPIMiniMaxImageNode:
         seed: int = 0,
         base_url: str = _client.DEFAULT_BASE_URL,
         save_to_disk: bool = False,
-        output_dir: str = "./output/getapi",
+        output_dir: str = "getapi",
         config: Optional[Dict[str, str]] = None,
     ) -> Tuple[Any, str, str]:
         _ = seed
@@ -817,7 +823,7 @@ class GetAPIQwenImageNode:
                 "base_url": ("STRING", {"default": _client.DEFAULT_BASE_URL}),
                 "reference_image": ("IMAGE",),
                 "save_to_disk": ("BOOLEAN", {"default": False}),
-                "output_dir": ("STRING", {"default": "./output/getapi"}),
+                "output_dir": ("STRING", {"default": "getapi"}),
                 "custom_model": ("STRING", {"default": ""}),
                 "seed": ("INT", {"default": 0, "min": 0, "max": _MAX_SEED}),
                 "config": ("GETAPI_CONFIG",),
@@ -838,7 +844,7 @@ class GetAPIQwenImageNode:
         base_url: str = _client.DEFAULT_BASE_URL,
         reference_image: Any = None,
         save_to_disk: bool = False,
-        output_dir: str = "./output/getapi",
+        output_dir: str = "getapi",
         custom_model: str = "",
         seed: int = 0,
         config: Optional[Dict[str, str]] = None,
@@ -905,7 +911,7 @@ class GetAPISpeechNode:
                 "custom_model": ("STRING", {"default": ""}),
                 "seed": ("INT", {"default": 0, "min": 0, "max": _MAX_SEED}),
                 "save_to_disk": ("BOOLEAN", {"default": True}),
-                "output_dir": ("STRING", {"default": "./output/getapi"}),
+                "output_dir": ("STRING", {"default": "getapi"}),
                 "base_url": ("STRING", {"default": _client.DEFAULT_BASE_URL}),
                 "config": ("GETAPI_CONFIG",),
             },
@@ -927,7 +933,7 @@ class GetAPISpeechNode:
         custom_model: str = "",
         seed: int = 0,
         save_to_disk: bool = True,
-        output_dir: str = "./output/getapi",
+        output_dir: str = "getapi",
         base_url: str = _client.DEFAULT_BASE_URL,
         config: Optional[Dict[str, str]] = None,
     ) -> Tuple[str, str, str]:

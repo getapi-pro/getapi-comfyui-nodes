@@ -2,6 +2,13 @@
 
 All notable changes to `getapi-comfyui-nodes` are documented in this file.
 
+## [1.1.1] - 2026-12-22
+
+### Security
+- Confined `output_dir` strictly to relative subdirectories inside ComfyUI's output directory (`folder_paths.get_output_directory()`, falling back to `./output` outside ComfyUI) across `resolve_connection()`, `GetAPIConfigNode`, `save_media_file()`, and `record_task_submission()`.
+- Rejected absolute paths, drive-prefixed and UNC paths, `~` expansion, control characters, `:` path segments, `..` parent traversal, and symlinks escaping the output root (or targeting a symlinked file/journal) before any outbound request or disk write.
+- Changed default `output_dir` widget value to `"getapi"` while retaining backward compatibility for legacy `"./output/getapi"` and `"output/getapi"` defaults.
+
 ## [1.1.0] - 2026-12-20
 
 ### Added
