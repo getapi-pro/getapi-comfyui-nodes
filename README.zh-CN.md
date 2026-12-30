@@ -42,7 +42,7 @@ comfy node install getapi-comfyui-nodes
 
 在 ComfyUI Manager 中搜索 **`GetAPI AI Video & Image Nodes`** 并安装已发布的最新版本。
 
-### 方式三：手动克隆（最新 `main` / `v1.1.1`）
+### 方式三：手动克隆（最新 `main` / `v1.2.0`）
 
 ```bash
 cd ComfyUI/custom_nodes

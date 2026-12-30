@@ -2,6 +2,17 @@
 
 All notable changes to `getapi-comfyui-nodes` are documented in this file.
 
+## [1.2.0] - 2026-12-31
+
+### Added
+- Added `bytedance/seedance-2.6` and `bytedance/seedance-2.6-flash` (including `"4k"` resolution option in `GetAPISeedanceVideoNode`), plus `kuaishou/kling-4.5-preview` and `kuaishou/kling-4.0-flash`.
+- Added OpenAI-compatible video endpoint routing (`POST /v1/video/generations` and `GET /v1/video/generations/{id}`, `engine="openai-video"`) for non-`omni` Kling and PixVerse models.
+- Added `"openai-video"` option to `GetAPIVideoTaskRecoveryNode` for resuming and saving completed video jobs across restarts or cancels.
+- Expanded unit tests covering `seedance-2.6` (`4k`), `seedance-2.6-flash`, and `kling-4.5-preview` image-to-video submission plus `openai-video` task recovery.
+
+### Changed
+- Updated `README.md` and `README.zh-CN.md` to highlight `Seedance 2.6` / `2.6-flash` and `Kling 4.5 Preview` while keeping all 11 node class keys and existing `Seedance 2.5`, `Kling 4.0`, `Kling 4.0 Omni`, `Wan 3.0`, and `HappyWan` workflows 100% backward compatible.
+
 ## [1.1.1] - 2026-12-22
 
 ### Security
