@@ -85,10 +85,10 @@ All 6 original node class keys (`v1.0.0`) and their required input sockets remai
 | Node Display Name | Category | Built-in Models | Endpoint Protocol |
 | --- | --- | --- | --- |
 | `GetAPI Config` | `GetAPI/Config` | Shared `api_key`, `base_url`, `output_dir` | Local validated config socket |
-| `GetAPI Seedance Video` | `GetAPI/Video` | `bytedance/seedance-2.5`, `seedance-2.5-flash`, `seedance-2.0`, `seedance-2.0-fast`, `seedance-2.0-mini` | `POST /api/v3/contents/generations/tasks` |
-| `GetAPI Kling & Wan Video` | `GetAPI/Video` | `kuaishou/kling-4.0`, `kling-4.0-omni`, `alibaba/wan-3.0`, `wan-3.0-prime`, `alibaba/happywan`, `happywan-prime` | `POST /api/v1/services/aigc/...` |
+| `GetAPI Seedance Video` | `GetAPI/Video` | `bytedance/seedance-2.6`, `seedance-2.6-flash` (backward-compatible: `seedance-2.5`, `2.5-flash`, `2.0`, `2.0-fast`, `2.0-mini`) | `POST /api/v3/contents/generations/tasks` |
+| `GetAPI Kling & Wan Video` | `GetAPI/Video` | `kuaishou/kling-4.5-preview`, `kling-4.0`, `kling-4.0-flash`, `kling-4.0-omni`, `alibaba/wan-3.0-prime`, `wan-3.0`, `alibaba/happywan-prime`, `happywan` | `POST /v1/video/generations` (Kling 4.5 / 4.0) or `/api/v1/services/aigc/...` (Omni / Wan / HappyWan) |
 | `GetAPI MiniMax H3 Video` | `GetAPI/Video` | `minimax/minimax-h3`, `minimax-h3-highspeed`, `minimax-h3-lite`, `minimax-h3-max` (T2V and first-frame I2V) | `POST /v2/video_generation` |
-| `GetAPI Video Task Recovery` | `GetAPI/Video` | Existing task IDs for `seedance`, `dashscope`, `minimax` | Task status polling and MP4 download |
+| `GetAPI Video Task Recovery` | `GetAPI/Video` | Existing task IDs for `seedance`, `openai-video`, `dashscope`, `minimax` | Task status polling and MP4 download |
 | `GetAPI Nano Banana Image` | `GetAPI/Image` | `google/nano-banana-3`, `nano-banana-2.1`, `nano-banana-2`, `nano-banana-pro` (batch up to 6 refs) | `POST /v1beta/models/...:generateContent` |
 | `GetAPI GPT Image` | `GetAPI/Image` | `openai/gpt-image-2.6-sunburst`, `2.6-flare`, `2.5-sunburst`, `2.5-flare`, `gpt-image-2` (batch up to 5 refs) | `POST /v1/images/generations` or multipart `/v1/images/edits` |
 | `GetAPI MiniMax H3 Image` | `GetAPI/Image` | `minimax/minimax-h3-image`, `minimax-h3-image-highspeed` (batch up to 5 refs) | `POST /v1/images/generations` or `/v1/images/edits` |
@@ -102,7 +102,7 @@ Video renders typically run asynchronously for several minutes. If ComfyUI close
 
 1. Read the logged `task_id` from the ComfyUI console or `<ComfyUI output>/getapi/getapi_tasks.jsonl`.
 2. Open `workflows/video_task_recovery_and_receipt_workflow.json` (or add **`GetAPI Video Task Recovery`**).
-3. Select the matching `engine` (`seedance`, `dashscope`, or `minimax`), paste the `task_id`, and queue once to download the completed MP4 and inspect the receipt.
+3. Select the matching `engine` (`seedance`, `openai-video`, `dashscope`, or `minimax`), paste the `task_id`, and queue once to download the completed MP4 and inspect the receipt.
 
 For submit-only batch pipelines, toggle `wait_for_completion` to `False` on any video node to emit `task_id` and `generation_id` immediately.
 
@@ -110,8 +110,8 @@ For submit-only batch pipelines, toggle `wait_for_completion` to `False` on any 
 
 Drag any JSON file from [`workflows/`](./workflows/) onto the ComfyUI canvas:
 
-- [`nano_banana_3_to_kling_4_i2v_workflow.json`](./workflows/nano_banana_3_to_kling_4_i2v_workflow.json): Nano Banana 3 keyframe connected directly into Kling 4.0 image-to-video.
-- [`seedance_2_5_t2v_workflow.json`](./workflows/seedance_2_5_t2v_workflow.json): Seedance 2.5 text-to-video paired with `GetAPI Generation Receipt`.
+- [`nano_banana_3_to_kling_4_i2v_workflow.json`](./workflows/nano_banana_3_to_kling_4_i2v_workflow.json): Nano Banana 3 keyframe connected into Kling image-to-video (defaults to `kuaishou/kling-4.0`; switch dropdown to `kuaishou/kling-4.5-preview` anytime).
+- [`seedance_2_5_t2v_workflow.json`](./workflows/seedance_2_5_t2v_workflow.json): Seedance text-to-video paired with `GetAPI Generation Receipt` (defaults to `bytedance/seedance-2.5`; switch dropdown to `bytedance/seedance-2.6` or `seedance-2.6-flash` anytime).
 - [`minimax_h3_image_to_video_and_voiceover_workflow.json`](./workflows/minimax_h3_image_to_video_and_voiceover_workflow.json): Shared `GetAPI Config`, MiniMax H3 Image, MiniMax H3 Video (first-frame I2V), MiniMax Speech voiceover, and receipt audit.
 - [`video_task_recovery_and_receipt_workflow.json`](./workflows/video_task_recovery_and_receipt_workflow.json): Recover an existing video `task_id` and reconcile its exact USD receipt.
 

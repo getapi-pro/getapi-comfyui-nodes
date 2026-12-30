@@ -105,6 +105,9 @@ class _MockComfyGatewayHandler(BaseHTTPRequestHandler):
             resp = {"output": {"task_id": "task_kling_1", "task_status": "PENDING"}}
         elif self.path == "/v2/video_generation":
             resp = {"task_id": "task_mm_1", "base_resp": {"status_code": 0}}
+        elif self.path == "/v1/video/generations":
+            assert self.headers.get("Authorization") == "Bearer sk-comfy-key"
+            resp = {"id": "task_kling45_1", "status": "queued"}
         elif self.path in (
             "/v1beta/models/gemini-nano-banana-3:generateContent",
             "/v1beta/models/gemini-3-pro-image:generateContent",
@@ -191,6 +194,17 @@ class _MockComfyGatewayHandler(BaseHTTPRequestHandler):
                     "status": "succeeded",
                     "content": {"url": f"{self.base_url}/assets/mm.mp4"},
                 }
+            }
+        elif self.path == "/v1/video/generations/task_kling45_1":
+            _MockComfyGatewayHandler.dashscope_polls += 1
+            payload = {
+                "data": [
+                    {
+                        "id": "task_kling45_1",
+                        "status": "completed",
+                        "outputs": [{"url": f"{self.base_url}/assets/kling.mp4"}],
+                    }
+                ]
             }
         elif self.path in ("/assets/qwen.png", "/assets/mm.png"):
             _MockComfyGatewayHandler.download_auth_seen = self.headers.get("Authorization")
@@ -315,10 +329,23 @@ class ComfyNodesTest(unittest.TestCase):
                 self.assertTrue(journal_path.exists())
                 self.assertNotIn("sk-comfy-key", journal_path.read_text(encoding="utf-8"))
 
-                # Seedance async submit-only mode
+                # Seedance 2.6 flagship & 2.6-flash (submit-only)
+                v26_url, _, t26, _ = seedance.generate(
+                    prompt="Morning fog over travertine",
+                    model="bytedance/seedance-2.6",
+                    resolution="4k",
+                    duration=5,
+                    api_key="",
+                    poll_interval_seconds=0.05,
+                    timeout_seconds=10.0,
+                    config=cfg,
+                )
+                self.assertEqual(t26, "task_seedance_1")
+                self.assertTrue(v26_url.endswith("/assets/out.mp4"))
+
                 v_empty, p_empty, t_only, g_only = seedance.generate(
                     prompt="Async only",
-                    model="bytedance/seedance-2.0-mini",
+                    model="bytedance/seedance-2.6-flash",
                     resolution="720p",
                     duration=5,
                     api_key="",
@@ -327,7 +354,7 @@ class ComfyNodesTest(unittest.TestCase):
                 )
                 self.assertEqual((v_empty, p_empty, t_only, g_only), ("", "", "task_seedance_1", "gen_comfy_test"))
 
-                # 2. Kling / Wan / HappyWan Video (I2V)
+                # 2. Kling / Wan / HappyWan Video (DashScope I2V + OpenAI-video Kling 4.5 Preview)
                 kling = nodes.GetAPIKlingWanVideoNode()
                 k_url, _, k_task, _ = kling.generate(
                     prompt="Steam shot",
@@ -342,6 +369,37 @@ class ComfyNodesTest(unittest.TestCase):
                 )
                 self.assertEqual(k_task, "task_kling_1")
                 self.assertTrue(k_url.endswith("/assets/kling.mp4"))
+
+                k45_url, _, k45_task, _ = kling.generate(
+                    prompt="Ceramic studio dolly-in",
+                    model="kuaishou/kling-4.5-preview",
+                    duration=5,
+                    resolution="1080P",
+                    api_key="",
+                    image=batch,
+                    poll_interval_seconds=0.05,
+                    timeout_seconds=10.0,
+                    config=cfg,
+                )
+                self.assertEqual(k45_task, "task_kling45_1")
+                self.assertTrue(k45_url.endswith("/assets/kling.mp4"))
+                k45_body = next(b for p, b in _MockComfyGatewayHandler.recorded_payloads if p == "/v1/video/generations")
+                self.assertEqual(k45_body["model"], "kuaishou/kling-4.5-preview")
+                self.assertEqual(k45_body["resolution"], "1080p")
+                self.assertIn("image_url", k45_body)
+
+                # Recover openai-video Kling 4.5 job
+                rec_k45 = nodes.GetAPIVideoTaskRecoveryNode()
+                rk45_url, _, rk45_status, _ = rec_k45.recover(
+                    engine="openai-video",
+                    task_id="task_kling45_1",
+                    api_key="",
+                    wait_for_completion=False,
+                    save_to_disk=False,
+                    config=cfg,
+                )
+                self.assertEqual(rk45_status, "completed")
+                self.assertTrue(rk45_url.endswith("/assets/kling.mp4"))
 
                 # 3. MiniMax H3 Video (I2V + variant model)
                 mm = nodes.GetAPIMiniMaxH3VideoNode()

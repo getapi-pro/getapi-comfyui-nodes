@@ -85,10 +85,10 @@ $env:GETAPI_API_KEY = "sk-getapi-..."
 | 节点名称 | 分类 | 内置支持模型 | 接口协议 |
 | --- | --- | --- | --- |
 | `GetAPI Config` | `GetAPI/Config` | 共享 `api_key`、`base_url`、`output_dir` | 本地校验配置输出口 |
-| `GetAPI Seedance Video` | `GetAPI/Video` | `bytedance/seedance-2.5`、`seedance-2.5-flash`、`seedance-2.0`、`seedance-2.0-fast`、`seedance-2.0-mini` | `POST /api/v3/contents/generations/tasks` |
-| `GetAPI Kling & Wan Video` | `GetAPI/Video` | `kuaishou/kling-4.0`、`kling-4.0-omni`、`alibaba/wan-3.0`、`wan-3.0-prime`、`alibaba/happywan`、`happywan-prime` | `POST /api/v1/services/aigc/...` |
+| `GetAPI Seedance Video` | `GetAPI/Video` | `bytedance/seedance-2.6`、`seedance-2.6-flash`（向后兼容：`seedance-2.5`、`2.5-flash`、`2.0`、`2.0-fast`、`2.0-mini`） | `POST /api/v3/contents/generations/tasks` |
+| `GetAPI Kling & Wan Video` | `GetAPI/Video` | `kuaishou/kling-4.5-preview`、`kling-4.0`、`kling-4.0-flash`、`kling-4.0-omni`、`alibaba/wan-3.0-prime`、`wan-3.0`、`alibaba/happywan-prime`、`happywan` | `POST /v1/video/generations`（Kling 4.5 / 4.0）或 `/api/v1/services/aigc/...`（Omni / Wan / HappyWan） |
 | `GetAPI MiniMax H3 Video` | `GetAPI/Video` | `minimax/minimax-h3`、`minimax-h3-highspeed`、`minimax-h3-lite`、`minimax-h3-max`（支持文生与首帧图生） | `POST /v2/video_generation` |
-| `GetAPI Video Task Recovery` | `GetAPI/Video` | 任意已提交的 `seedance`、`dashscope`、`minimax` 任务 ID | 状态轮询与 MP4 补下载 |
+| `GetAPI Video Task Recovery` | `GetAPI/Video` | 任意已提交的 `seedance`、`openai-video`、`dashscope`、`minimax` 任务 ID | 状态轮询与 MP4 补下载 |
 | `GetAPI Nano Banana Image` | `GetAPI/Image` | `google/nano-banana-3`、`nano-banana-2.1`、`nano-banana-2`、`nano-banana-pro`（最多 6 张参考图批次） | `POST /v1beta/models/...:generateContent` |
 | `GetAPI GPT Image` | `GetAPI/Image` | `openai/gpt-image-2.6-sunburst`、`2.6-flare`、`2.5-sunburst`、`2.5-flare`、`gpt-image-2`（最多 5 张参考图批次） | `POST /v1/images/generations` 或 multipart `/v1/images/edits` |
 | `GetAPI MiniMax H3 Image` | `GetAPI/Image` | `minimax/minimax-h3-image`、`minimax-h3-image-highspeed`（最多 5 张参考图批次） | `POST /v1/images/generations` 或 `/v1/images/edits` |
@@ -102,7 +102,7 @@ $env:GETAPI_API_KEY = "sk-getapi-..."
 
 1. 在 ComfyUI 控制台或 `<ComfyUI output>/getapi/getapi_tasks.jsonl` 中找到提交时记录的 `task_id`。
 2. 拖入 `workflows/video_task_recovery_and_receipt_workflow.json`（或添加 **`GetAPI Video Task Recovery`** 节点）。
-3. 选择对应 `engine`（`seedance`、`dashscope` 或 `minimax`），填入 `task_id` 后执行一次即可拉取已完成的 MP4 并核对回执。
+3. 选择对应 `engine`（`seedance`、`openai-video`、`dashscope` 或 `minimax`），填入 `task_id` 后执行一次即可拉取已完成的 MP4 并核对回执。
 
 在批量提交场景下，可将视频节点的 `wait_for_completion` 设为 `False`，节点会立即返回 `task_id` 与 `generation_id` 供下游记录。
 
@@ -110,8 +110,8 @@ $env:GETAPI_API_KEY = "sk-getapi-..."
 
 将 [`workflows/`](./workflows/) 下的任意 JSON 文件直接拖入 ComfyUI 画布即可运行：
 
-- [`nano_banana_3_to_kling_4_i2v_workflow.json`](./workflows/nano_banana_3_to_kling_4_i2v_workflow.json)：Nano Banana 3 出图直连可灵 Kling 4.0 首帧图生视频。
-- [`seedance_2_5_t2v_workflow.json`](./workflows/seedance_2_5_t2v_workflow.json)：Seedance 2.5 文生视频并自动查询 `/v1/generation` 美元回执。
+- [`nano_banana_3_to_kling_4_i2v_workflow.json`](./workflows/nano_banana_3_to_kling_4_i2v_workflow.json)：Nano Banana 3 出图直连可灵首帧图生视频（默认 `kuaishou/kling-4.0`，下拉可随时切至 `kuaishou/kling-4.5-preview`）。
+- [`seedance_2_5_t2v_workflow.json`](./workflows/seedance_2_5_t2v_workflow.json)：Seedance 文生视频并自动查询 `/v1/generation` 美元回执（默认 `bytedance/seedance-2.5`，下拉可随时切至 `bytedance/seedance-2.6` 或 `seedance-2.6-flash`）。
 - [`minimax_h3_image_to_video_and_voiceover_workflow.json`](./workflows/minimax_h3_image_to_video_and_voiceover_workflow.json)：共享 `GetAPI Config`，串联 MiniMax H3 生图、H3 首帧图生视频、Speech 2.8 配音与账单核验。
 - [`video_task_recovery_and_receipt_workflow.json`](./workflows/video_task_recovery_and_receipt_workflow.json)：恢复查询已有视频 `task_id` 并同步核验精准美元账单。
 

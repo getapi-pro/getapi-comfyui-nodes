@@ -17,6 +17,8 @@ _TERMINAL_SUCCESS = ("succeeded", "completed", "success")
 _TERMINAL_FAILURE = ("failed", "canceled", "cancelled", "error", "expired")
 
 _SEEDANCE_MODELS = [
+    "bytedance/seedance-2.6",
+    "bytedance/seedance-2.6-flash",
     "bytedance/seedance-2.5",
     "bytedance/seedance-2.5-flash",
     "bytedance/seedance-2.0",
@@ -24,12 +26,14 @@ _SEEDANCE_MODELS = [
     "bytedance/seedance-2.0-mini",
 ]
 _DASHSCOPE_VIDEO_MODELS = [
+    "kuaishou/kling-4.5-preview",
     "kuaishou/kling-4.0",
+    "kuaishou/kling-4.0-flash",
     "kuaishou/kling-4.0-omni",
-    "alibaba/wan-3.0",
     "alibaba/wan-3.0-prime",
-    "alibaba/happywan",
+    "alibaba/wan-3.0",
     "alibaba/happywan-prime",
+    "alibaba/happywan",
 ]
 _MINIMAX_VIDEO_MODELS = [
     "minimax/minimax-h3",
@@ -79,6 +83,16 @@ def _effective_model(model: str, custom_model: str = "") -> str:
     return override or model
 
 
+def _uses_openai_video_protocol(model_id: str) -> bool:
+    """Return True for video models routed via POST /v1/video/generations."""
+    low = (model_id or "").strip().lower()
+    if "pixverse" in low:
+        return True
+    if "kling" in low and "omni" not in low:
+        return True
+    return False
+
+
 def _extract_video_url(payload: Dict[str, Any]) -> str:
     content = payload.get("content") or {}
     if isinstance(content, dict) and content.get("video_url"):
@@ -90,6 +104,18 @@ def _extract_video_url(payload: Dict[str, Any]) -> str:
         return str(output["video_url"])
     if isinstance(output, dict) and output.get("url"):
         return str(output["url"])
+    data = payload.get("data")
+    if isinstance(data, dict):
+        if data.get("video_url"):
+            return str(data["video_url"])
+        if data.get("url"):
+            return str(data["url"])
+    if isinstance(data, list) and data and isinstance(data[0], dict):
+        outputs = data[0].get("outputs")
+        if isinstance(outputs, list) and outputs and isinstance(outputs[0], dict) and outputs[0].get("url"):
+            return str(outputs[0]["url"])
+        if data[0].get("url"):
+            return str(data[0]["url"])
     task = payload.get("task") or {}
     if isinstance(task, dict):
         t_content = task.get("content") or {}
@@ -97,6 +123,8 @@ def _extract_video_url(payload: Dict[str, Any]) -> str:
             return str(t_content.get("url") or t_content.get("video_url"))
         if task.get("video_url"):
             return str(task["video_url"])
+    if payload.get("url"):
+        return str(payload["url"])
     if payload.get("video_url"):
         return str(payload["video_url"])
     return ""
@@ -159,6 +187,14 @@ def _video_status_request(
         _, res = _client.http_json("GET", f"{base}/v2/query/video_generation/{encoded_id}", headers)
         task = res.get("task") if isinstance(res.get("task"), dict) else res
         return str(task.get("status") or ""), res
+    if engine == "openai-video":
+        _, res = _client.http_json("GET", f"{base}/v1/video/generations/{encoded_id}", headers)
+        data = res.get("data")
+        if isinstance(data, dict) and data.get("status"):
+            return str(data["status"]), res
+        if isinstance(data, list) and data and isinstance(data[0], dict) and data[0].get("status"):
+            return str(data[0]["status"]), res
+        return str(res.get("status") or ""), res
     raise ValueError(f"Unsupported video task engine: {engine!r}")
 
 
@@ -241,7 +277,7 @@ class GetAPISeedanceVideoNode:
             "required": {
                 "prompt": ("STRING", {"multiline": True, "default": "Architectural travertine courtyard at sunrise, slow dolly"}),
                 "model": (_SEEDANCE_MODELS,),
-                "resolution": (["1080p", "720p", "480p"],),
+                "resolution": (["1080p", "720p", "480p", "4k"],),
                 "duration": ("INT", {"default": 5, "min": 4, "max": 12}),
                 "api_key": ("STRING", {"default": ""}),
             },
@@ -371,36 +407,55 @@ class GetAPIKlingWanVideoNode:
         _ = seed
         effective_key, base, eff_out = _client.resolve_connection(api_key, base_url, output_dir, config)
         headers = _auth_bearer(effective_key)
-        submit_headers = {**headers, "X-DashScope-Async": "enable"}
         selected_model = _effective_model(model, custom_model)
 
-        if image is not None:
-            path = "/api/v1/services/aigc/image2video/video-synthesis"
-            b64_png = _client.tensor_to_png_base64(image)
-            body: Dict[str, Any] = {
-                "model": selected_model,
-                "input": {"prompt": prompt, "img_url": f"data:image/png;base64,{b64_png}"},
-                "parameters": {"duration": int(duration), "resolution": resolution},
-            }
-        else:
-            path = "/api/v1/services/aigc/video-generation/video-synthesis"
+        if _uses_openai_video_protocol(selected_model):
             body = {
                 "model": selected_model,
-                "input": {"prompt": prompt},
-                "parameters": {"duration": int(duration), "resolution": resolution},
+                "prompt": prompt,
+                "duration": int(duration),
+                "resolution": resolution.lower(),
             }
+            if image is not None:
+                b64_png = _client.tensor_to_png_base64(image)
+                body["image_url"] = f"data:image/png;base64,{b64_png}"
+            hdrs, created = _client.http_json("POST", f"{base}/v1/video/generations", headers, body)
+            data = created.get("data") if isinstance(created.get("data"), dict) else {}
+            task_id = str(created.get("id") or created.get("task_id") or data.get("id") or data.get("task_id") or "")
+            gen_id = hdrs.get("x-getapi-generation-id", task_id)
+            if not task_id:
+                raise RuntimeError(f"OpenAI-video submission returned no task_id: {created}")
+            engine = "openai-video"
+        else:
+            submit_headers = {**headers, "X-DashScope-Async": "enable"}
+            if image is not None:
+                path = "/api/v1/services/aigc/image2video/video-synthesis"
+                b64_png = _client.tensor_to_png_base64(image)
+                body = {
+                    "model": selected_model,
+                    "input": {"prompt": prompt, "img_url": f"data:image/png;base64,{b64_png}"},
+                    "parameters": {"duration": int(duration), "resolution": resolution},
+                }
+            else:
+                path = "/api/v1/services/aigc/video-generation/video-synthesis"
+                body = {
+                    "model": selected_model,
+                    "input": {"prompt": prompt},
+                    "parameters": {"duration": int(duration), "resolution": resolution},
+                }
 
-        hdrs, created = _client.http_json("POST", f"{base}{path}", submit_headers, body)
-        task_id = str((created.get("output") or {}).get("task_id") or created.get("task_id") or "")
-        gen_id = hdrs.get("x-getapi-generation-id", task_id)
-        if not task_id:
-            raise RuntimeError(f"DashScope video submission returned no task_id: {created}")
+            hdrs, created = _client.http_json("POST", f"{base}{path}", submit_headers, body)
+            task_id = str((created.get("output") or {}).get("task_id") or created.get("task_id") or "")
+            gen_id = hdrs.get("x-getapi-generation-id", task_id)
+            if not task_id:
+                raise RuntimeError(f"DashScope video submission returned no task_id: {created}")
+            engine = "dashscope"
 
-        _client.record_task_submission(eff_out, "dashscope", selected_model, task_id, gen_id, save_journal=save_to_disk)
+        _client.record_task_submission(eff_out, engine, selected_model, task_id, gen_id, save_journal=save_to_disk)
         if not wait_for_completion:
             return ("", "", task_id, gen_id)
 
-        completed = _poll_video_task("dashscope", base, headers, task_id, gen_id, poll_interval_seconds, timeout_seconds)
+        completed = _poll_video_task(engine, base, headers, task_id, gen_id, poll_interval_seconds, timeout_seconds)
         video_url = _extract_video_url(completed)
         local_path = ""
         if save_to_disk and video_url:
@@ -506,7 +561,7 @@ class GetAPIVideoTaskRecoveryNode:
     def INPUT_TYPES(cls) -> Dict[str, Any]:
         return {
             "required": {
-                "engine": (["seedance", "dashscope", "minimax"],),
+                "engine": (["seedance", "dashscope", "minimax", "openai-video"],),
                 "task_id": ("STRING", {"default": ""}),
                 "api_key": ("STRING", {"default": ""}),
             },
