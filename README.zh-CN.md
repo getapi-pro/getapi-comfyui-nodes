@@ -131,4 +131,5 @@ CI 在 Python 3.10 与 3.12 环境通过本地模拟网关运行全套节点、�
 - [实时模型目录](https://getapi.pro/zh-cn/models)
 - [透明美元价目表](https://getapi.pro/zh-cn/pricing)
 - [更新日志](./CHANGELOG.md)
+- [X（`@getapi_pro`）](https://x.com/getapi_pro)
 - [Telegram 开发者群](https://t.me/getapipro)

@@ -131,4 +131,5 @@ CI runs automatically on Python 3.10 and 3.12 with zero external API charges usi
 - [Live Model Catalog](https://getapi.pro/models)
 - [Live USD Pricing](https://getapi.pro/pricing)
 - [Changelog](./CHANGELOG.md)
+- [X (`@getapi_pro`)](https://x.com/getapi_pro)
 - [Telegram Developer Community](https://t.me/getapipro)
